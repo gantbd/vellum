@@ -1,0 +1,41 @@
+(machine vellum-ide-document-capacity-v1
+  (rosetta
+    (intent "admit ordinary IDE documents through Vellum without truncation while retaining explicit bounded owner authority")
+    (values exact-bytes configurable-bounds readonly-first owner-sovereignty fail-closed)
+    (outcomes "a 232105-byte canonical FSM is an ordinary document" "full and ranged reads preserve exact identity" "over-bound documents refuse before admission" "proposals do not mutate and admitted applies remain revision bound")
+    (who "Vellum owner Pantheon clients and independent verification")
+    (what "one profile-bounded IDE document lifecycle")
+    (when "before workspace admission read proposal or apply")
+    (where "Vellum filesystem engine service wire transport and client boundary")
+    (why "a hidden 64 KiB convergence is not an IDE-grade document boundary")
+    (how "bind one explicit document-byte ceiling consistently through every owner layer preserve ranged disclosures and separate proposal from admitted apply")
+    (extent "DEV capacity and existing proposal path only; no TUI redesign language server or new editor framework")
+    (examples "232105-byte operating FSM" "exact configured bound" "bound plus one refuses"))
+  (epistemic-tier bool)
+  (initial profile-bound)
+  (state profile-bound
+    (rosetta (intent "bind one finite capacity profile") (values boundedness) (outcomes "all owner layers share a sufficient ceiling") (who "Vellum composition owner") (what "document capacity") (when "before workspace construction") (where "daemon profile") (why "independent hidden ceilings create boundary leaks") (how "derive filesystem source service wire transport and custody bounds from one admitted value") (extent "one through eight MiB") (examples "8388608 bytes")))
+  (state document-current
+    (rosetta (intent "retain exact current document identity") (values fidelity) (outcomes "bytes revision and digest agree") (who "Vellum owner") (what "workspace snapshot") (when "after admission") (where "selected workspace") (why "clients must detect truncation or drift") (how "return complete source or an exact UTF-8 range with whole-document identity") (extent read-only) (examples "full snapshot" "bounded range")))
+  (state proposal-frozen
+    (rosetta (intent "freeze a revision-bound candidate without mutation") (values separation-of-duties) (outcomes "proposal bytes and provenance are inspectable") (who "proposal owner") (what "changeset candidate") (when "after exact current read") (where "Vellum proposal boundary") (why "design and review must precede owner mutation") (how "bind workspace document revision current digest desired digest and exact candidate bytes") (extent "no source or persistence effect") (examples "readonly preview")))
+  (state applied
+    (rosetta (intent "apply one admitted candidate through the owner") (values custody) (outcomes "only the exact current revision changes") (who "Vellum owner") (what "workspace edit") (when "after separate admission") (where "owner service") (why "a proposal is not mutation authority") (how "submit the exact revision witness and candidate through the existing workspace-edit contract") (extent "in-memory edit; persistence remains separately admitted") (examples "revision conflict refuses")))
+  (edge
+    (from profile-bound) (to document-current) (emit document-current)
+    (rosetta (intent "admit and read one bounded document") (values exactness) (outcomes "identity is complete") (who "Vellum") (what "document snapshot") (when "source bytes are within profile") (where "workspace owner") (why "ordinary IDE files must not be truncated") (how "validate the same bound at every layer") (extent read-only) (examples "232105 bytes"))
+    (precondition "the configured bound is within the implementation ceiling; filesystem bytes engine source service snapshot wire text transport frame and client response can represent the complete document; the source is exact UTF-8; bytes beyond the configured document bound refuse with zero partial admission; and a ranged disclosure reports the unchanged whole-document length revision and digest"))
+  (edge
+    (from document-current) (to proposal-frozen) (emit proposal-ready)
+    (rosetta (intent "prepare a non-mutating changeset") (values readonly-first) (outcomes "candidate custody is explicit") (who "proposal owner") (what "frozen proposal") (when "current identity and desired bytes are known") (where "proposal boundary") (why "review must not have an implicit write side effect") (how "derive and bind exact candidate identity") (extent "zero mutation") (examples "proposal digest"))
+    (precondition "the proposal binds the exact workspace document revision current digest desired digest byte counts and provenance; preparation performs zero source persistence membership or sibling-workspace mutation"))
+  (edge
+    (from proposal-frozen) (to applied) (emit applied)
+    (rosetta (intent "apply an independently admitted proposal") (values owner-authority) (outcomes "the owner returns the new exact snapshot") (who "Vellum owner") (what "revision-bound workspace edit") (when "the candidate remains current and authority is admitted") (where "workspace service") (why "only the owner can settle mutation") (how "reuse the existing workspace-edit command") (extent "no implicit save") (examples "stale revision refuses"))
+    (precondition "a separately admitted owner route submits the frozen candidate against the exact current revision; stale foreign cross-workspace over-bound or changed candidate input refuses; success returns exact bytes revision and digest; and persistence is not inferred"))
+  (signal document-current
+    (rosetta (intent "announce exact readable identity") (values orientation) (outcomes "clients can verify completeness") (who "reader") (what "snapshot receipt") (when "read settles") (where "client boundary") (why "silent truncation is forbidden") (how "emit byte count digest revision and range") (extent content-bounded) (examples "complete_document true")))
+  (signal proposal-ready
+    (rosetta (intent "announce candidate readiness") (values provenance) (outcomes "review may begin") (who "reviewer") (what "proposal receipt") (when "candidate freezes") (where "proposal boundary") (why "mutation remains separate") (how "emit identities without effect") (extent "no authority grant") (examples "candidate sha256")))
+  (signal applied
+    (rosetta (intent "announce owner-settled mutation") (values evidence) (outcomes "new revision is attributable") (who "caller") (what "workspace edit receipt") (when "owner accepts") (where "service boundary") (why "success must be observable") (how "return exact new snapshot identity") (extent "persistence separate") (examples "revision increments"))))

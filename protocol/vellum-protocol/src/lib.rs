@@ -426,7 +426,7 @@ pub struct WorkspaceReplacementV1 {
 
 pub const MAX_WORKSPACE_EDIT_DOCUMENTS_V1: usize = 16;
 pub const MAX_WORKSPACE_EDIT_REPLACEMENTS_V1: usize = 64;
-pub const MAX_WORKSPACE_EDIT_PAYLOAD_BYTES_V1: usize = 65_536;
+pub const MAX_WORKSPACE_EDIT_PAYLOAD_BYTES_V1: usize = 8 * 1024 * 1024 + 64;
 
 impl fmt::Debug for WorkspaceReplacementV1 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -10,6 +10,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     use vellum_adapter_local_fs::{FilesystemLimits, LocalFilesystemFactory};
     use vellum_host::authority::{AuthorityActionSetV1, AuthorityActionV1};
 
+    const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
+
     #[derive(Debug)]
     struct CliError(&'static str);
     impl std::fmt::Display for CliError {
@@ -45,7 +47,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     if args.len() == 1 && args[0] == "--help" {
         println!(
-            "vellum-daemon --socket PRIVATE_SOCKET --control PRIVATE_CONTROL_SOCKET [--credential PRIVATE_CREDENTIAL] [ACTION_CEILING_FLAGS...] [--] [EXISTING_FILE_OR_DIRECTORY...]"
+            "vellum-daemon --socket PRIVATE_SOCKET --control PRIVATE_CONTROL_SOCKET [--credential PRIVATE_CREDENTIAL] [--max-document-bytes 4096..8388608] [ACTION_CEILING_FLAGS...] [--] [EXISTING_FILE_OR_DIRECTORY...]"
         );
         println!("vellum-daemon --shutdown PRIVATE_CONTROL_SOCKET");
         println!("vellum-daemon --status PRIVATE_CONTROL_SOCKET");
@@ -177,6 +179,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut actions = AuthorityActionSetV1::read_only();
     let mut credential = None;
     let mut export_copy = None;
+    let mut max_document_bytes = MAX_DOCUMENT_BYTES;
     let mut roots = Vec::new();
     let mut options = true;
     let mut index = 4;
@@ -219,6 +222,18 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 return Err(Box::new(CliError("credential option refused")));
             }
             credential = Some(PathBuf::from(path));
+        } else if options && argument == "--max-document-bytes" {
+            index += 1;
+            let Some(value) = args.get(index).and_then(|value| value.to_str()) else {
+                return Err(Box::new(CliError("max-document-bytes requires an integer")));
+            };
+            max_document_bytes = value
+                .parse::<usize>()
+                .ok()
+                .filter(|value| (4096..=MAX_DOCUMENT_BYTES).contains(value))
+                .ok_or(CliError(
+                    "max-document-bytes must be between 4096 and 8388608",
+                ))?;
         } else if options && argument == "--export-copy" {
             let Some(operation) = args.get(index + 1).and_then(|value| value.to_str()) else {
                 return Err(Box::new(CliError("export operation identity refused")));
@@ -266,7 +281,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         )));
     }
 
-    let limits = DaemonLimits::reference();
+    let mut limits = DaemonLimits::reference();
+    let max_frame_bytes = max_document_bytes
+        .checked_add(64)
+        .ok_or(CliError("max-document-bytes overflow"))?;
+    limits.service.max_snapshot_bytes = max_document_bytes;
+    limits.service.max_insert_bytes = max_document_bytes;
+    limits.transport.max_frame_bytes = max_frame_bytes;
+    limits.transport.wire.max_frame_bytes = max_frame_bytes;
+    limits.transport.wire.max_text_bytes = max_document_bytes;
+    limits.request_journal.max_request_bytes = max_frame_bytes;
+    limits.request_journal.max_reply_bytes = max_frame_bytes;
+    limits.request_journal.max_encoded_bytes = max_frame_bytes
+        .checked_mul(2)
+        .and_then(|value| value.checked_add(64))
+        .ok_or(CliError("max-document-bytes overflow"))?;
     if export_copy.is_some() && credential.is_none() {
         return Err(Box::new(CliError(
             "export policy requires principal authentication",
@@ -285,18 +314,32 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|_| CliError("credential loading refused"))?;
     let filesystem_limits = FilesystemLimits {
         max_resources: 16,
-        max_bytes: 65_536,
+        max_bytes: max_document_bytes,
         max_stage_attempts: 16,
-        max_metadata_bytes: 65_536,
+        max_metadata_bytes: max_document_bytes,
     };
-    let workspace = compose_startup_workspace(
-        &roots,
-        vellum_workspace::reference_workspace_profile(
-            LocalFilesystemFactory::new(filesystem_limits).erase(),
-        ),
-        limits,
-    )
-    .map_err(|_| CliError("workspace construction refused"))?;
+    let mut workspace_profile = vellum_workspace::reference_workspace_profile(
+        LocalFilesystemFactory::new(filesystem_limits).erase(),
+    );
+    workspace_profile.engine.limits.max_staged_bytes = max_document_bytes;
+    workspace_profile.engine.limits.source.max_source_bytes = max_document_bytes;
+    workspace_profile
+        .engine
+        .limits
+        .source
+        .max_edit_payload_bytes = max_document_bytes;
+    if let Some(resources) = workspace_profile.engine.resources.as_mut() {
+        resources.max_blob_bytes = max_document_bytes;
+        resources.max_held_read_bytes = max_document_bytes;
+        resources.max_restoration_bytes = max_document_bytes;
+    }
+    if let Some(line_edits) = workspace_profile.line_edits.as_mut() {
+        line_edits.max_prefix_bytes = max_document_bytes;
+        line_edits.max_derived_bytes = max_document_bytes;
+        line_edits.max_source_scan_bytes = max_document_bytes;
+    }
+    let workspace = compose_startup_workspace(&roots, workspace_profile, limits)
+        .map_err(|_| CliError("workspace construction refused"))?;
     let mut daemon = LocalDaemon::bind_with_persistent_identity_and_action_ceiling(
         &socket, workspace, limits, actions,
     )

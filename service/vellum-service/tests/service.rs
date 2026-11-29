@@ -29,6 +29,146 @@ use vellum_service::{Service, ServiceBuildError, ServiceLimits, ServiceUsage};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+const IDE_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
+
+fn ide_workspace_profile(max_document_bytes: usize) -> vellum_editor::WorkspaceConfig {
+    let filesystem = FilesystemLimits {
+        max_resources: 8,
+        max_bytes: max_document_bytes,
+        max_stage_attempts: 8,
+        max_metadata_bytes: max_document_bytes,
+    };
+    let mut profile =
+        vellum_editor::reference_workspace_profile(LocalFilesystemFactory::new(filesystem).erase());
+    profile.engine.limits.max_staged_bytes = max_document_bytes;
+    profile.engine.limits.source.max_source_bytes = max_document_bytes;
+    profile.engine.limits.source.max_edit_payload_bytes = max_document_bytes;
+    if let Some(resources) = profile.engine.resources.as_mut() {
+        resources.max_blob_bytes = max_document_bytes;
+        resources.max_held_read_bytes = max_document_bytes;
+        resources.max_restoration_bytes = max_document_bytes;
+    }
+    profile
+}
+
+fn ide_service_limits(max_document_bytes: usize) -> ServiceLimits {
+    ServiceLimits {
+        max_snapshot_bytes: max_document_bytes,
+        max_insert_bytes: max_document_bytes,
+        ..ServiceLimits::reference()
+    }
+}
+
+#[test]
+fn ide_capacity_preserves_large_document_custody_and_workspace_isolation() {
+    let source = "x".repeat(232_105);
+    let fixture = Fixture::new(&source);
+    let workspace = Workspace::open(
+        std::slice::from_ref(&fixture.0),
+        ide_workspace_profile(IDE_DOCUMENT_BYTES),
+    )
+    .unwrap();
+    let mut service = Service::new_with_action_ceiling(
+        workspace,
+        ide_service_limits(IDE_DOCUMENT_BYTES),
+        AuthorityActionSetV1::top(),
+    )
+    .unwrap();
+    let client = service.connect().unwrap();
+    let ReplyV1::Accepted(OutcomeV1::WorkspaceInventory(inventory)) =
+        service.execute(request(client, 1, CommandV1::WorkspaceInventory))
+    else {
+        panic!("large document inventory must be available")
+    };
+    let document = inventory.documents[0];
+    assert!(matches!(
+        service.execute(request(client, 2, CommandV1::SelectDocument { document })),
+        ReplyV1::Accepted(OutcomeV1::DocumentSelected(selected)) if selected == document
+    ));
+    let ReplyV1::Accepted(OutcomeV1::Snapshot(before)) =
+        service.execute(request(client, 3, CommandV1::Snapshot))
+    else {
+        panic!("large snapshot must be exact")
+    };
+    assert_eq!(before.text.len(), 232_105);
+    assert_eq!(&*before.text, source);
+
+    let proposal = WorkspaceDocumentEditV1 {
+        document,
+        expected_revision: before.revision,
+        replacements: vec![WorkspaceReplacementV1 {
+            start: 232_104,
+            end: 232_105,
+            inserted: "z".into(),
+        }],
+    };
+    let ReplyV1::Accepted(OutcomeV1::Snapshot(after_proposal)) =
+        service.execute(request(client, 4, CommandV1::Snapshot))
+    else {
+        panic!("proposal construction must not mutate")
+    };
+    assert_eq!(after_proposal.revision, before.revision);
+    assert_eq!(after_proposal.text, before.text);
+
+    let other_fixture = Fixture::new("other");
+    let other_workspace = Workspace::open(
+        std::slice::from_ref(&other_fixture.0),
+        ide_workspace_profile(IDE_DOCUMENT_BYTES),
+    )
+    .unwrap();
+    let mut other = Service::new_with_action_ceiling(
+        other_workspace,
+        ide_service_limits(IDE_DOCUMENT_BYTES),
+        AuthorityActionSetV1::top(),
+    )
+    .unwrap();
+    let other_client = other.connect().unwrap();
+    assert_eq!(
+        other.execute(request(
+            other_client,
+            1,
+            CommandV1::WorkspaceEdit {
+                documents: vec![proposal.clone()],
+            },
+        )),
+        ReplyV1::Refused(RefusalV1::UnknownDocument)
+    );
+
+    let ReplyV1::Accepted(OutcomeV1::WorkspaceEdited(applied)) = service.execute(request(
+        client,
+        5,
+        CommandV1::WorkspaceEdit {
+            documents: vec![proposal],
+        },
+    )) else {
+        panic!("admitted owner must apply the current proposal")
+    };
+    assert_eq!(applied.documents.len(), 1);
+    assert_eq!(applied.documents[0].snapshot.text.len(), 232_105);
+    assert!(applied.documents[0].snapshot.text.ends_with('z'));
+    assert_eq!(fs::read_to_string(&fixture.0).unwrap(), source);
+}
+
+#[test]
+fn ide_capacity_accepts_the_exact_bound_and_refuses_bound_plus_one() {
+    let exact = Fixture::new(&"x".repeat(232_105));
+    assert!(
+        Workspace::open(
+            std::slice::from_ref(&exact.0),
+            ide_workspace_profile(232_105),
+        )
+        .is_ok()
+    );
+    let over = Fixture::new(&"x".repeat(232_106));
+    assert!(
+        Workspace::open(
+            std::slice::from_ref(&over.0),
+            ide_workspace_profile(232_105),
+        )
+        .is_err()
+    );
+}
+
 #[test]
 fn handoff_reads_exact_unsaved_source_from_the_served_workspace() {
     let fixture = Fixture::new("\u{feff}alpha\r\n");

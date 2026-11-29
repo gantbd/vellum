@@ -1,0 +1,25 @@
+(machine vellum-ide-document-capacity-v1-tests
+  (rosetta
+    (intent "qualify the IDE document capacity and readonly-first changeset lifecycle")
+    (values test-first exact-boundaries noninterference multi-workspace-isolation)
+    (outcomes "the current 232105-byte FSM round trips exactly" "boundary and over-bound behavior are closed" "ranged and full reads agree" "proposal is inert" "only the admitted owner applies")
+    (who "independent TEST owner")
+    (what "capacity and proposal qualification corpus")
+    (when "before Pantheon requester use")
+    (where "Vellum public service and client")
+    (why "capacity widening must not weaken custody")
+    (how "exercise exact files digests ranges proposals applies refusals and isolated workspaces")
+    (extent "DEV focused slice")
+    (examples "232105 bytes" "configured bound" "bound plus one"))
+  (epistemic-tier bool)
+  (initial fixtures-bound)
+  (state fixtures-bound
+    (rosetta (intent "bind exact test fixtures") (values repeatability) (outcomes "sizes and identities are fixed") (who "TEST owner") (what "qualification inputs") (when "before execution") (where "isolated workspaces") (why "boundary claims require exact fixtures") (how "construct deterministic UTF-8 payloads") (extent read-only) (examples "232105 bytes")))
+  (state passed
+    (rosetta (intent "retain complete qualification") (values evidence) (outcomes "every required row settles") (who "TEST owner") (what "test result") (when "all assertions pass") (where "qualification boundary") (why "partial success is not admission") (how "require the closed corpus") (extent "no production claim") (examples "all rows pass")))
+  (edge
+    (from fixtures-bound) (to passed) (emit corpus-passed)
+    (rosetta (intent "prove capacity without custody regression") (values adversarial) (outcomes "the FSM obligations are executable") (who "TEST owner") (what "qualification transition") (when "the corpus completes") (where "isolated owner instances") (why "the widened useful surface must remain bounded") (how "compare exact outputs and zero-effect refusals") (extent "focused regression") (examples "cross-workspace apply refuses"))
+    (precondition "a 232105-byte UTF-8 fixture is admitted snapshotted and digest-equal without truncation; exact-bound bytes pass and bound-plus-one refuses before partial admission; full bytes equal the ordered concatenation of valid ranged reads and every range reports the same whole-document revision length and digest; proposal preparation leaves source revision persistence membership and sibling workspaces unchanged; apply requires the exact admitted owner current revision and candidate identity; stale foreign cross-workspace and over-bound apply refuse; and unchanged proposal is non-mutating"))
+  (signal corpus-passed
+    (rosetta (intent "announce focused qualification") (values evidence) (outcomes "the capacity profile may be used in DEV") (who "Vellum and Pantheon owners") (what "qualification receipt") (when "all rows pass") (where "test boundary") (why "handoff requires a durable result") (how "emit content-minimal pass") (extent "no broader release authority") (examples "capacity profile qualified"))))
