@@ -338,8 +338,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         line_edits.max_derived_bytes = max_document_bytes;
         line_edits.max_source_scan_bytes = max_document_bytes;
     }
-    let workspace = compose_startup_workspace(&roots, workspace_profile, limits)
-        .map_err(|_| CliError("workspace construction refused"))?;
+    let workspace = compose_startup_workspace(&roots, workspace_profile, limits).map_err(|error| {
+        eprintln!("vellum-daemon: workspace_construction_refused detail={error:?}");
+        CliError("workspace construction refused")
+    })?;
     let mut daemon = LocalDaemon::bind_with_persistent_identity_and_action_ceiling(
         &socket, workspace, limits, actions,
     )
